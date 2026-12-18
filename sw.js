@@ -1,6 +1,6 @@
 // Service worker: lưu sẵn giao diện để app mở được khi không có mạng.
 // Mỗi lần sửa index.html, tăng số phiên bản dưới đây để điện thoại tải bản mới.
-const CACHE = "so-thu-chi-v1";
+const CACHE = "so-thu-chi-v2";
 const SHELL = [
   "./",
   "./index.html",
