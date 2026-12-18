@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ Thu Chi</title>
+<meta name="description" content="Sổ thu chi cá nhân: ghi nhanh, thống kê theo tháng, nhắc khoản định kỳ qua Google Calendar.">
+<meta name="theme-color" content="#0d6a5a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1412" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ Thu Chi">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&display=swap">
+<style>
+/* Layout: một cột kiểu sổ tay ngân hàng — số dư trên cùng, ba thẻ (Giao dịch · Nhắc lịch · Thống kê), nút + nổi để ghi nhanh */
+:root {
+  --bg: #eef2ef; --surface: #ffffff; --ink: #13231d; --muted: #5b6b64; --line: #d9e1dc; --chip: #e4ebe7;
+  --accent: #0d6a5a; --accent-ink: #ffffff; --thu: #17804a; --chi: #bf4229; --warn: #a86a00;
+  --shadow: 0 1px 2px rgba(19,35,29,.06), 0 6px 20px rgba(19,35,29,.06);
+  --f-display: "Lexend", "Be Vietnam Pro", system-ui, sans-serif;
+  --f-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1412; --surface: #151f1c; --ink: #e5eee9; --muted: #92a29b; --line: #25322e;
+    --chip: #1e2a26; --accent: #4cc0a5; --accent-ink: #062520; --thu: #5bd391; --chi: #ff8a70; --warn: #f0b651;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25); color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+.wrap { max-width: 560px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 6px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.top { display: flex; align-items: center; gap: 8px; padding-block: 8px; min-height: 48px; }
+.brand { font-family: var(--f-display); font-weight: 700; font-size: 19px; letter-spacing: -.01em; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+.brand img { width: 28px; height: 28px; border-radius: 8px; }
+.iconbtn { border: 0; background: var(--chip); height: 36px; min-width: 36px; padding: 0 10px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.iconbtn.install { background: var(--accent); color: var(--accent-ink); }
+
+.month { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.month button { border: 0; background: var(--chip); width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+.month b { font-family: var(--f-display); font-weight: 600; font-size: 16px; }
+
+.balance { margin-top: 12px; background: var(--surface); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+.balance small { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.balance .big { font-family: var(--f-display); font-size: clamp(28px, 8vw, 36px); font-weight: 700; letter-spacing: -.02em; margin-top: 2px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.split div { background: var(--bg); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.split span { display: block; font-size: 12px; color: var(--muted); }
+.split strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.pos { color: var(--thu); } .neg { color: var(--chi); }
+.note { margin-top: 10px; font-size: 13px; color: var(--muted); background: var(--chip); padding: 8px 12px; border-radius: 10px; }
+
+.tabs { display: flex; gap: 6px; margin-top: 16px; background: var(--chip); padding: 4px; border-radius: 12px; }
+.tabs button { flex: 1; border: 0; background: transparent; padding: 8px 4px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+section.panel { margin-top: 14px; }
+.day { margin-top: 14px; }
+.dayhead { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); padding: 0 4px 6px; }
+.list { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.row:first-child { border-top: 0; }
+.ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--chip); color: var(--muted); }
+.ico.thu { color: var(--thu); } .ico.chi { color: var(--chi); }
+.meta { flex: 1; min-width: 0; }
+.meta b { display: block; font-weight: 600; font-size: 15px; }
+.meta span { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amt { font-weight: 600; white-space: nowrap; }
+.del { border: 0; background: var(--chi); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+
+.empty { background: var(--surface); border-radius: 14px; padding: 22px 18px; text-align: center; color: var(--muted); box-shadow: var(--shadow); }
+.empty b { display: block; color: var(--ink); font-family: var(--f-display); font-weight: 600; margin-bottom: 4px; }
+
+.rem { padding: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.rem:first-child { border-top: 0; }
+.remtop { display: flex; gap: 12px; align-items: center; }
+.pill { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; background: var(--chip); color: var(--muted); }
+.pill.paid { color: var(--thu); } .pill.due { color: var(--warn); } .pill.late { color: var(--chi); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { border-color: transparent; background: var(--chip); }
+.btn.danger { color: var(--chi); }
+.gcal::before { content: ""; width: 14px; height: 14px; border-radius: 3px; border: 2px solid currentColor; border-top-width: 4px; box-sizing: border-box; }
+
+.stat { background: var(--surface); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); margin-top: 12px; }
+.stat h3 { margin: 0 0 12px; font-family: var(--f-display); font-weight: 600; font-size: 15px; }
+.bar { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: center; font-size: 13px; margin-top: 8px; }
+.bar .track { height: 10px; border-radius: 6px; background: var(--chip); overflow: hidden; }
+.bar .fill { height: 100%; background: var(--chi); border-radius: 6px; }
+.months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: end; height: 150px; padding-top: 6px; }
+.mcol { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; min-width: 0; }
+.mbars { display: flex; gap: 3px; align-items: flex-end; height: 110px; }
+.mbars i { width: 12px; border-radius: 4px 4px 2px 2px; display: block; min-height: 2px; }
+.mbars .t { background: var(--thu); } .mbars .c { background: var(--chi); }
+.mcol span { font-size: 11px; color: var(--muted); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+.fab { position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 4px); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); width: 60px; height: 60px; border-radius: 20px; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 30px; line-height: 1; box-shadow: 0 8px 24px rgba(13,106,90,.35); z-index: 20; }
+
+.scrim { position: fixed; inset: 0; background: rgba(8,16,13,.45); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 560px; background: var(--surface); border-radius: 20px 20px 0 0; padding: 18px max(16px, env(safe-area-inset-left, 0px)) calc(env(safe-area-inset-bottom, 0px) + 18px) max(16px, env(safe-area-inset-right, 0px)); max-height: 92vh; overflow-y: auto; }
+.sheet h2 { margin: 0 0 14px; font-family: var(--f-display); font-size: 18px; font-weight: 600; }
+.sheet h4 { margin: 18px 0 6px; font-size: 14px; }
+.sheet p { margin: 4px 0; color: var(--muted); font-size: 14px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--chip); padding: 4px; border-radius: 12px; }
+.seg button { border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+.seg button[aria-pressed="true"].chi { background: var(--surface); color: var(--chi); }
+.seg button[aria-pressed="true"].thu { background: var(--surface); color: var(--thu); }
+label.f { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+.in { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 11px 12px; font-size: 16px; }
+.in.amount { font-family: var(--f-display); font-size: 26px; font-weight: 600; text-align: right; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.quick button { border: 0; background: var(--chip); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 > div { min-width: 0; }
+.sheetbtns { display: flex; gap: 10px; margin-top: 18px; }
+.sheetbtns .btn { flex: 1; justify-content: center; padding: 12px; }
+.err { color: var(--chi); font-size: 13px; margin-top: 8px; }
+.okmsg { color: var(--thu); font-size: 13px; margin-top: 8px; }
+
+details.help { margin-top: 18px; background: var(--surface); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow); }
+details.help summary { font-weight: 600; cursor: pointer; }
+details.help ol { padding-left: 20px; margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+details.help li { margin: 4px 0; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 40; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="brand"><img src="icons/icon-192.png" alt="">Sổ Thu Chi</span>
+    <button class="iconbtn install" id="installBtn" hidden>Cài app</button>
+    <button class="iconbtn" id="menuBtn" aria-label="Sao lưu và cài đặt">Sao lưu</button>
+  </header>
+
+  <div class="month">
+    <button id="prevM" aria-label="Tháng trước">‹</button>
+    <b id="monthLabel">Tháng</b>
+    <button id="nextM" aria-label="Tháng sau">›</button>
+  </div>
+
+  <div class="balance">
+    <small>Còn lại trong tháng</small>
+    <div class="big num" id="balance">0 ₫</div>
+    <div class="split">
+      <div><span>Thu</span><strong class="num pos" id="sumThu">0 ₫</strong></div>
+      <div><span>Chi</span><strong class="num neg" id="sumChi">0 ₫</strong></div>
+    </div>
+  </div>
+  <div class="note" id="note" hidden></div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-tx" aria-selected="true">Giao dịch</button>
+    <button role="tab" id="tab-rem" aria-selected="false">Nhắc lịch</button>
+    <button role="tab" id="tab-stat" aria-selected="false">Thống kê</button>
+  </div>
+
+  <section class="panel" id="panel-tx"></section>
+  <section class="panel" id="panel-rem" hidden></section>
+  <section class="panel" id="panel-stat" hidden></section>
+
+  <details class="help">
+    <summary>Cài lên điện thoại như một app</summary>
+    <ol>
+      <li><b>Android (Chrome):</b> bấm nút <i>Cài app</i> ở góc trên, hoặc ⋮ → <i>Cài đặt ứng dụng</i> / <i>Thêm vào màn hình chính</i>.</li>
+      <li><b>iPhone (Safari):</b> bấm nút Chia sẻ → <i>Thêm vào MH chính</i>.</li>
+      <li>Sau khi cài, app mở như ứng dụng riêng và vẫn chạy khi không có mạng.</li>
+      <li>Dữ liệu nằm trên chính điện thoại này. Thỉnh thoảng bấm <i>Sao lưu</i> → <i>Xuất file</i> để giữ một bản (gửi vào Google Drive hoặc Zalo của mình).</li>
+      <li>Nhắc lịch: ở thẻ <i>Nhắc lịch</i>, bấm <i>Google Calendar</i> → chọn tài khoản Gmail → Lưu. Điện thoại sẽ báo theo lịch Google.</li>
+    </ol>
+  </details>
+</div>
+
+<button class="fab" id="fab" aria-label="Ghi khoản mới">+</button>
+<div class="scrim" id="scrim" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+(() => {
+  const APP_VERSION = "1.0.0";
+
+  // ---------- Danh mục ----------
+  const CATS = {
+    chi: ["Ăn uống", "Đi lại", "Nhà cửa", "Điện nước", "Mua sắm", "Con cái", "Sức khoẻ", "Hiếu hỉ", "Giải trí", "Trả nợ", "Khác"],
+    thu: ["Lương", "Thưởng", "Kinh doanh", "Được cho", "Khác"],
+  };
+  const CAT_ABBR = { "Ăn uống": "ĂN", "Đi lại": "XE", "Nhà cửa": "NHÀ", "Điện nước": "ĐN", "Mua sắm": "MS", "Con cái": "CON", "Sức khoẻ": "SK", "Hiếu hỉ": "HH", "Giải trí": "GT", "Trả nợ": "NỢ", "Lương": "LG", "Thưởng": "TH", "Kinh doanh": "KD", "Được cho": "CHO", "Khác": "•" };
+
+  // ---------- Tiện ích ----------
+  const $ = (id) => document.getElementById(id);
+  const fmt = new Intl.NumberFormat("vi-VN");
+  const VND = (n) => fmt.format(Math.round(n || 0)) + " ₫";
+  const pad = (n) => String(n).padStart(2, "0");
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const ymNow = () => today().slice(0, 7);
+  const ymShift = (ym, k) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  const monthName = (ym) => { const [y, m] = ym.split("-"); return `Tháng ${Number(m)}/${y}`; };
+  const DOW = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+  const dayLabel = (ds) => { const [y, m, d] = ds.split("-").map(Number); const dt = new Date(y, m - 1, d); if (ds === today()) return "Hôm nay"; const yd = new Date(); yd.setDate(yd.getDate() - 1); if (ds === `${yd.getFullYear()}-${pad(yd.getMonth() + 1)}-${pad(yd.getDate())}`) return "Hôm qua"; return `${DOW[dt.getDay()]}, ${pad(d)}/${pad(m)}`; };
+  const digits = (s) => Number(String(s).replace(/\D/g, "")) || 0;
+  function el(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return e;
+  }
+  let toastT;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600); }
+  function setNote(msg) { const n = $("note"); n.textContent = msg || ""; n.hidden = !msg; }
+
+  // ---------- Lưu trữ trên máy ----------
+  const KEY = { tx: "sothuchi:tx", rem: "sothuchi:rem", tab: "sothuchi:tab", notified: "sothuchi:notified", backup: "sothuchi:lastBackup" };
+  const Store = {
+    read(k) { try { const v = JSON.parse(localStorage.getItem(KEY[k]) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } },
+    write(k, a) { localStorage.setItem(KEY[k], JSON.stringify(a)); },
+    get(k) { try { return localStorage.getItem(KEY[k]); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(KEY[k], v); } catch (e) {} },
+  };
+  const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  const state = { tx: Store.read("tx"), rem: Store.read("rem"), month: ymNow(), tab: Store.get("tab") || "tx", armed: null };
+  if (!["tx", "rem", "stat"].includes(state.tab)) state.tab = "tx";
+
+  function save(name, arr) {
+    try { Store.write(name, arr); state[name] = arr; render(); return true; }
+    catch (e) { toast("Bộ nhớ trình duyệt đã đầy. Xuất file sao lưu rồi xoá bớt khoản cũ."); return false; }
+  }
+  const addItem = (name, obj) => save(name, state[name].concat([Object.assign({ id: rid() }, obj)]));
+  const updateItem = (name, id, patch) => save(name, state[name].map((x) => (x.id === id ? Object.assign({}, x, patch) : x)));
+  const deleteItem = (name, id) => save(name, state[name].filter((x) => x.id !== id));
+
+  // Xin trình duyệt giữ dữ liệu lâu dài (không tự xoá khi máy thiếu dung lượng)
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // ---------- Google Calendar ----------
+  function nextDue(day) {
+    const now = new Date(); const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    for (let k = 0; k < 2; k++) {
+      const y = now.getFullYear(), m = now.getMonth() + k;
+      const dim = new Date(y, m + 1, 0).getDate();
+      const d = new Date(y, m, day === 0 ? dim : Math.min(day, dim));
+      if (d >= t0 || k === 1) return d;
+    }
+  }
+  function gcalUrl({ title, details, start, startTime, endTime, rrule }) {
+    const ds = `${start.getFullYear()}${pad(start.getMonth() + 1)}${pad(start.getDate())}`;
+    const p = new URLSearchParams({ action: "TEMPLATE", text: title, details, dates: `${ds}T${startTime}/${ds}T${endTime}`, ctz: "Asia/Ho_Chi_Minh" });
+    if (rrule) p.set("recur", "RRULE:" + rrule);
+    return "https://calendar.google.com/calendar/render?" + p.toString();
+  }
+  const remGcal = (r) => gcalUrl({
+    title: `Nhắc: ${r.title}${r.amount ? " – " + VND(r.amount) : ""}`,
+    details: `${r.type === "thu" ? "Khoản thu" : "Khoản chi"} định kỳ từ Sổ Thu Chi.${r.note ? "\n" + r.note : ""}\nNhớ mở Sổ Thu Chi bấm "Đã trả" để ghi sổ.`,
+    start: nextDue(r.day), startTime: "080000", endTime: "081500",
+    rrule: `FREQ=MONTHLY;BYMONTHDAY=${r.day === 0 ? -1 : r.day}`,
+  });
+  const dailyGcal = () => gcalUrl({ title: "Ghi sổ thu chi hôm nay", details: "Mở Sổ Thu Chi, ghi lại các khoản đã tiêu trong ngày.", start: new Date(), startTime: "210000", endTime: "210500", rrule: "FREQ=DAILY" });
+
+  // ---------- Tính toán ----------
+  const monthTx = (ym) => state.tx.filter((t) => typeof t.date === "string" && t.date.startsWith(ym));
+  function sums(list) { let thu = 0, chi = 0; for (const t of list) (t.type === "thu" ? (thu += +t.amount || 0) : (chi += +t.amount || 0)); return { thu, chi }; }
+  function remStatus(r) {
+    if (r.lastPaid === ymNow()) return { cls: "paid", text: "Tháng này đã xong", n: 99 };
+    const now = new Date(); const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const dueThis = new Date(now.getFullYear(), now.getMonth(), r.day === 0 ? dim : Math.min(r.day, dim));
+    if (dueThis < t0) { const late = Math.round((t0 - dueThis) / 864e5); return { cls: "late", text: "Quá hạn " + late + " ngày", n: -late }; }
+    const n = Math.round((nextDue(r.day) - t0) / 864e5);
+    return n === 0 ? { cls: "due", text: "Hôm nay", n } : n <= 5 ? { cls: "due", text: "Còn " + n + " ngày", n } : { cls: "", text: "Ngày " + (r.day === 0 ? "cuối tháng" : r.day), n };
+  }
+
+  // ---------- Vẽ giao diện ----------
+  function render() {
+    $("monthLabel").textContent = monthName(state.month);
+    const { thu, chi } = sums(monthTx(state.month));
+    const bal = thu - chi;
+    $("balance").textContent = (bal < 0 ? "−" : "") + VND(Math.abs(bal));
+    $("balance").className = "big num " + (bal < 0 ? "neg" : "");
+    $("sumThu").textContent = VND(thu); $("sumChi").textContent = VND(chi);
+    for (const t of ["tx", "rem", "stat"]) { $("tab-" + t).setAttribute("aria-selected", String(state.tab === t)); $("panel-" + t).hidden = state.tab !== t; }
+    if (state.tab === "tx") renderTx(); else if (state.tab === "rem") renderRem(); else renderStat();
+    backupNudge();
+  }
+  function backupNudge() {
+    const last = Store.get("backup");
+    const days = last ? Math.floor((Date.now() - Number(last)) / 864e5) : null;
+    if (state.tx.length >= 20 && (days === null || days >= 30)) setNote(days === null ? "Sổ chưa có bản sao lưu nào. Bấm Sao lưu → Xuất file để giữ một bản." : `Đã ${days} ngày chưa sao lưu. Bấm Sao lưu → Xuất file.`);
+    else setNote("");
+  }
+
+  function renderTx() {
+    const p = $("panel-tx"); p.replaceChildren();
+    const list = monthTx(state.month).slice().sort((a, b) => (b.date + (b.createdAt || "")).localeCompare(a.date + (a.createdAt || "")));
+    if (!list.length) {
+      p.append(el("div", { class: "empty" }, el("b", { text: "Chưa có khoản nào trong " + monthName(state.month).toLowerCase() }), "Bấm nút + ở góc dưới để ghi khoản thu hoặc chi đầu tiên."));
+      return;
+    }
+    const byDay = new Map();
+    for (const t of list) { if (!byDay.has(t.date)) byDay.set(t.date, []); byDay.get(t.date).push(t); }
+    for (const [ds, items] of byDay) {
+      const s = sums(items);
+      const head = el("div", { class: "dayhead" }, el("span", { text: dayLabel(ds) }), el("span", { class: "num", text: [s.chi ? "−" + VND(s.chi) : "", s.thu ? "+" + VND(s.thu) : ""].filter(Boolean).join("  ") }));
+      const box = el("div", { class: "list" });
+      for (const t of items) {
+        const armed = state.armed === t.id;
+        const row = el("div", { class: "row", role: "button", tabindex: "0" },
+          el("div", { class: "ico " + t.type, text: CAT_ABBR[t.cat] || "•" }),
+          el("div", { class: "meta" }, el("b", { text: t.cat || "Khác" }), el("span", { text: t.note || (t.type === "thu" ? "Khoản thu" : "Khoản chi") })),
+          armed
+            ? el("button", { class: "del", text: "Xoá", onclick: (ev) => { ev.stopPropagation(); state.armed = null; if (deleteItem("tx", t.id)) toast("Đã xoá"); } })
+            : el("div", { class: "amt num " + (t.type === "thu" ? "pos" : "neg"), text: (t.type === "thu" ? "+" : "−") + VND(t.amount) })
+        );
+        const toggle = () => { state.armed = armed ? null : t.id; render(); };
+        row.addEventListener("click", toggle);
+        row.addEventListener("keydown", (e) => { if (e.key === "Enter") toggle(); });
+        box.append(row);
+      }
+      p.append(el("div", { class: "day" }, head, box));
+    }
+    p.append(el("p", { class: "note", text: "Chạm vào một khoản để hiện nút Xoá." }));
+  }
+
+  function renderRem() {
+    const p = $("panel-rem"); p.replaceChildren();
+    p.append(el("div", { class: "actions", style: "margin-bottom:12px" },
+      el("button", { class: "btn primary", text: "+ Thêm khoản định kỳ", onclick: () => openRemSheet() }),
+      el("a", { class: "btn ghost gcal", href: dailyGcal(), target: "_blank", rel: "noopener", text: "Nhắc ghi sổ 21:00 mỗi ngày" })
+    ));
+    if (!state.rem.length) {
+      p.append(el("div", { class: "empty" }, el("b", { text: "Chưa có khoản định kỳ" }), "Thêm tiền nhà, điện nước, học phí, thẻ tín dụng… rồi bấm Google Calendar để điện thoại nhắc hằng tháng."));
+      return;
+    }
+    const list = state.rem.slice().sort((a, b) => (a.day === 0 ? 32 : a.day) - (b.day === 0 ? 32 : b.day));
+    const box = el("div", { class: "list" });
+    for (const r of list) {
+      const st = remStatus(r);
+      const armed = state.armed === "r" + r.id;
+      box.append(el("div", { class: "rem" },
+        el("div", { class: "remtop" },
+          el("div", { class: "ico " + r.type, text: r.day === 0 ? "CT" : pad(r.day) }),
+          el("div", { class: "meta" }, el("b", { text: r.title }), el("span", { class: "num", text: (r.amount ? VND(r.amount) + " · " : "") + (r.cat || "") + " · ngày " + (r.day === 0 ? "cuối tháng" : r.day) })),
+          el("span", { class: "pill " + st.cls, text: st.text })
+        ),
+        el("div", { class: "actions" },
+          r.lastPaid === ymNow() ? null : el("button", { class: "btn primary", text: r.type === "thu" ? "Đã nhận" : "Đã trả", onclick: () => markPaid(r) }),
+          el("a", { class: "btn gcal", href: remGcal(r), target: "_blank", rel: "noopener", text: "Google Calendar" }),
+          el("button", { class: "btn ghost", text: "Sửa", onclick: () => openRemSheet(r) }),
+          armed
+            ? el("button", { class: "btn danger", text: "Bấm lần nữa để xoá", onclick: () => { state.armed = null; if (deleteItem("rem", r.id)) toast("Đã xoá khoản nhắc"); } })
+            : el("button", { class: "btn ghost danger", text: "Xoá", onclick: () => { state.armed = "r" + r.id; render(); } })
+        )
+      ));
+    }
+    p.append(box);
+    p.append(el("p", { class: "note", text: "Google Calendar nhắc lúc 08:00 đúng ngày, lặp hằng tháng. Sau khi lưu lịch, đổi giờ hoặc thêm thông báo trước 1 ngày ngay trong Google Calendar." }));
+  }
+
+  function markPaid(r) {
+    const ok = addItem("tx", { type: r.type, amount: +r.amount || 0, cat: r.cat || "Khác", note: r.title, date: today(), createdAt: new Date().toISOString() });
+    if (ok && updateItem("rem", r.id, { lastPaid: ymNow() })) toast("Đã ghi " + VND(r.amount) + " vào sổ");
+  }
+
+  function renderStat() {
+    const p = $("panel-stat"); p.replaceChildren();
+    const list = monthTx(state.month).filter((t) => t.type !== "thu");
+    const byCat = {}; for (const t of list) byCat[t.cat || "Khác"] = (byCat[t.cat || "Khác"] || 0) + (+t.amount || 0);
+    const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    const total = rows.reduce((s, r) => s + r[1], 0);
+    const c1 = el("div", { class: "stat" }, el("h3", { text: "Chi theo nhóm · " + monthName(state.month) }));
+    if (!rows.length) c1.append(el("p", { class: "note", text: "Tháng này chưa có khoản chi nào." }));
+    for (const [cat, v] of rows) {
+      c1.append(el("div", { class: "bar" },
+        el("span", { text: cat }),
+        el("div", { class: "track" }, el("div", { class: "fill", style: `width:${Math.max(2, (v / total) * 100).toFixed(1)}%` })),
+        el("span", { class: "num", text: VND(v) + " · " + Math.round((v / total) * 100) + "%" })));
+    }
+    p.append(c1);
+    const months = []; for (let k = 5; k >= 0; k--) months.push(ymShift(state.month, -k));
+    const data = months.map((m) => Object.assign({ m }, sums(monthTx(m))));
+    const max = Math.max(1, ...data.map((d) => Math.max(d.thu, d.chi)));
+    const c2 = el("div", { class: "stat" }, el("h3", { text: "6 tháng gần nhất" }));
+    const grid = el("div", { class: "months" });
+    for (const d of data) {
+      grid.append(el("div", { class: "mcol", title: `${monthName(d.m)}: thu ${VND(d.thu)}, chi ${VND(d.chi)}` },
+        el("div", { class: "mbars" }, el("i", { class: "t", style: `height:${(d.thu / max) * 100}%` }), el("i", { class: "c", style: `height:${(d.chi / max) * 100}%` })),
+        el("span", { text: "T" + Number(d.m.slice(5)) })));
+    }
+    c2.append(grid, el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--thu)" }), "Thu"), el("span", {}, el("i", { style: "background:var(--chi)" }), "Chi")));
+    c2.append(el("p", { class: "note num", text: "Chi trung bình mỗi tháng: " + VND(data.reduce((s, d) => s + d.chi, 0) / 6) }));
+    p.append(c2);
+  }
+
+  // ---------- Bảng nhập ----------
+  function closeSheet() { const s = $("scrim"); s.hidden = true; s.replaceChildren(); }
+  function openSheet(node) { const s = $("scrim"); s.replaceChildren(node); s.hidden = false; }
+  function amountField(id, value) {
+    const inp = el("input", { class: "in amount num", id, inputmode: "numeric", autocomplete: "off", placeholder: "0", value: value ? fmt.format(value) : "" });
+    inp.addEventListener("input", () => { const n = digits(inp.value); inp.value = n ? fmt.format(n) : ""; });
+    const quick = el("div", { class: "quick" },
+      [20000, 50000, 100000, 200000, 500000].map((v) => el("button", { type: "button", text: v / 1000 + "k", onclick: () => { inp.value = fmt.format(v); } })),
+      el("button", { type: "button", text: "×1.000", onclick: () => { const n = digits(inp.value); if (n) inp.value = fmt.format(n * 1000); } }));
+    return { inp, quick };
+  }
+  function chipPicker(list, selected, onPick) {
+    const box = el("div", { class: "chips" });
+    const draw = (sel) => box.replaceChildren(...list.map((c) => el("button", { type: "button", "aria-pressed": String(c === sel), text: c, onclick: () => { onPick(c); draw(c); } })));
+    draw(selected); return box;
+  }
+  function typeSeg(type, labels, onSet) {
+    const a = el("button", { type: "button", class: "chi", "aria-pressed": String(type === "chi"), text: labels[0] });
+    const b = el("button", { type: "button", class: "thu", "aria-pressed": String(type === "thu"), text: labels[1] });
+    const set = (t) => { a.setAttribute("aria-pressed", String(t === "chi")); b.setAttribute("aria-pressed", String(t === "thu")); onSet(t); };
+    a.addEventListener("click", () => set("chi")); b.addEventListener("click", () => set("thu"));
+    return el("div", { class: "seg" }, a, b);
+  }
+
+  function openTxSheet() {
+    let type = "chi", cat = CATS.chi[0];
+    const amt = amountField("f-amount");
+    const date = el("input", { class: "in", type: "date", id: "f-date", value: today() });
+    const note = el("input", { class: "in", id: "f-note", placeholder: "VD: cơm trưa, đổ xăng…", maxlength: "120" });
+    const catWrap = el("div");
+    const drawCats = () => catWrap.replaceChildren(chipPicker(CATS[type], cat, (c) => (cat = c)));
+    drawCats();
+    const err = el("div", { class: "err", hidden: true });
+    const form = el("form", { class: "sheet", onclick: (e) => e.stopPropagation() },
+      el("h2", { text: "Ghi khoản mới" }),
+      typeSeg(type, ["Chi", "Thu"], (t) => { type = t; cat = CATS[t][0]; drawCats(); }),
+      el("label", { class: "f", for: "f-amount", text: "Số tiền" }), amt.inp, amt.quick,
+      el("label", { class: "f", text: "Nhóm" }), catWrap,
+      el("div", { class: "row2" },
+        el("div", {}, el("label", { class: "f", for: "f-date", text: "Ngày" }), date),
+        el("div", {}, el("label", { class: "f", for: "f-note", text: "Ghi chú" }), note)),
+      err,
+      el("div", { class: "sheetbtns" }, el("button", { class: "btn ghost", type: "button", text: "Huỷ", onclick: closeSheet }), el("button", { class: "btn primary", type: "submit", text: "Lưu" })));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = digits(amt.inp.value);
+      if (!amount) { err.textContent = "Nhập số tiền lớn hơn 0."; err.hidden = false; amt.inp.focus(); return; }
+      if (!date.value) { err.textContent = "Chọn ngày."; err.hidden = false; return; }
+      state.month = date.value.slice(0, 7); state.tab = "tx";
+      if (addItem("tx", { type, amount, cat, note: note.value.trim(), date: date.value, createdAt: new Date().toISOString() })) {
+        closeSheet(); toast((type === "thu" ? "Đã ghi thu " : "Đã ghi chi ") + VND(amount));
+      }
+    });
+    openSheet(form); setTimeout(() => amt.inp.focus(), 50);
+  }
+
+  function openRemSheet(r) {
+    let type = r ? r.type : "chi", cat = r ? r.cat : "Nhà cửa";
+    const title = el("input", { class: "in", id: "r-title", placeholder: "VD: Tiền nhà, Điện EVN, Thẻ tín dụng", maxlength: "60", value: r ? r.title : "" });
+    const amt = amountField("r-amount", r ? r.amount : 0);
+    const day = el("select", { class: "in", id: "r-day" },
+      Array.from({ length: 28 }, (_, i) => el("option", { value: String(i + 1), text: "Ngày " + (i + 1) })),
+      el("option", { value: "0", text: "Ngày cuối tháng" }));
+    day.value = r ? String(r.day) : "5";
+    const note = el("input", { class: "in", id: "r-note", placeholder: "Số tài khoản, mã khách hàng…", maxlength: "120", value: r && r.note ? r.note : "" });
+    const catWrap = el("div");
+    const drawCats = () => { if (!CATS[type].includes(cat)) cat = CATS[type][0]; catWrap.replaceChildren(chipPicker(CATS[type], cat, (c) => (cat = c))); };
+    drawCats();
+    const err = el("div", { class: "err", hidden: true });
+    const form = el("form", { class: "sheet", onclick: (e) => e.stopPropagation() },
+      el("h2", { text: r ? "Sửa khoản định kỳ" : "Khoản định kỳ hằng tháng" }),
+      typeSeg(type, ["Khoản chi", "Khoản thu"], (t) => { type = t; drawCats(); }),
+      el("label", { class: "f", for: "r-title", text: "Tên khoản" }), title,
+      el("label", { class: "f", for: "r-amount", text: "Số tiền (để trống nếu mỗi tháng một khác)" }), amt.inp, amt.quick,
+      el("label", { class: "f", for: "r-day", text: "Đến hạn" }), day,
+      el("label", { class: "f", text: "Nhóm" }), catWrap,
+      el("label", { class: "f", for: "r-note", text: "Ghi chú" }), note,
+      err,
+      el("div", { class: "sheetbtns" }, el("button", { class: "btn ghost", type: "button", text: "Huỷ", onclick: closeSheet }), el("button", { class: "btn primary", type: "submit", text: r ? "Lưu thay đổi" : "Thêm" })));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!title.value.trim()) { err.textContent = "Nhập tên khoản."; err.hidden = false; title.focus(); return; }
+      const obj = { type, title: title.value.trim(), amount: digits(amt.inp.value), day: Number(day.value), cat, note: note.value.trim() };
+      state.tab = "rem";
+      const ok = r ? updateItem("rem", r.id, obj) : addItem("rem", Object.assign(obj, { lastPaid: "", createdAt: new Date().toISOString() }));
+      if (ok) { closeSheet(); toast(r ? "Đã lưu" : "Đã thêm. Bấm Google Calendar để điện thoại nhắc."); }
+    });
+    openSheet(form); setTimeout(() => title.focus(), 50);
+  }
+
+  // ---------- Sao lưu & cài đặt ----------
+  function exportBackup() {
+    const data = { app: "so-thu-chi", version: APP_VERSION, exportedAt: new Date().toISOString(), tx: state.tx, rem: state.rem };
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = el("a", { href: url, download: `so-thu-chi-${today()}.json` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    Store.set("backup", String(Date.now()));
+    render();
+    toast("Đã xuất file sao lưu");
+  }
+  let pendingImport = null;
+  $("importFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (d.app !== "so-thu-chi" || !Array.isArray(d.tx) || !Array.isArray(d.rem)) throw new Error("bad");
+      pendingImport = d; openMenu();
+    } catch (ex) { pendingImport = null; toast("File này không phải bản sao lưu của Sổ Thu Chi."); }
+  });
+
+  async function notifPermission() {
+    if (!("Notification" in window)) return "unsupported";
+    return Notification.permission;
+  }
+  async function showDueNotification(force) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return false;
+    const due = state.rem.filter((r) => { const s = remStatus(r); return s.cls === "late" || (s.cls === "due" && s.n <= 1); });
+    if (!due.length && !force) return false;
+    if (!force && Store.get("notified") === today()) return false;
+    const body = due.length ? due.slice(0, 4).map((r) => `${r.title}${r.amount ? " " + VND(r.amount) : ""} – ${remStatus(r).text.toLowerCase()}`).join("\n") : "Thông báo đã bật. App sẽ nhắc khi có khoản sắp đến hạn lúc bạn mở app.";
+    const opts = { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "so-thu-chi-due" };
+    try {
+      const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+      if (reg) await reg.showNotification(due.length ? "Khoản sắp đến hạn" : "Sổ Thu Chi", opts);
+      else new Notification(due.length ? "Khoản sắp đến hạn" : "Sổ Thu Chi", opts);
+      Store.set("notified", today());
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function openMenu() {
+    const perm = await notifPermission();
+    const msg = el("div", { class: "okmsg", hidden: true });
+    const last = Store.get("backup");
+    const kids = [
+      el("h2", { text: "Sao lưu và cài đặt" }),
+      el("p", { class: "num", text: `Sổ đang có ${state.tx.length} khoản thu chi và ${state.rem.length} khoản định kỳ.` }),
+      el("p", { text: last ? "Lần sao lưu gần nhất: " + new Date(Number(last)).toLocaleDateString("vi-VN") : "Chưa sao lưu lần nào." }),
+      el("h4", { text: "Sao lưu" }),
+      el("p", { text: "Dữ liệu chỉ nằm trên máy này. Xuất file rồi gửi vào Google Drive hoặc Zalo của mình để giữ, hoặc để chuyển sang điện thoại khác." }),
+      el("div", { class: "actions" },
+        el("button", { class: "btn primary", type: "button", text: "Xuất file sao lưu", onclick: exportBackup }),
+        el("button", { class: "btn", type: "button", text: "Nhập từ file…", onclick: () => $("importFile").click() })),
+    ];
+    if (pendingImport) {
+      const d = pendingImport;
+      kids.push(el("div", { class: "note" },
+        el("div", { text: `File ngày ${new Date(d.exportedAt).toLocaleDateString("vi-VN")}: ${d.tx.length} khoản thu chi, ${d.rem.length} khoản định kỳ.` }),
+        el("div", { class: "actions", style: "margin-top:8px" },
+          el("button", { class: "btn primary", type: "button", text: "Gộp vào sổ hiện tại", onclick: () => {
+            const ids = new Set(state.tx.map((x) => x.id)), rids = new Set(state.rem.map((x) => x.id));
+            const ok = save("tx", state.tx.concat(d.tx.filter((x) => x && !ids.has(x.id)))) && save("rem", state.rem.concat(d.rem.filter((x) => x && !rids.has(x.id))));
+            pendingImport = null; if (ok) { closeSheet(); toast("Đã gộp dữ liệu từ file"); } } }),
+          el("button", { class: "btn danger", type: "button", text: "Thay toàn bộ sổ", onclick: () => {
+            const ok = save("tx", d.tx.filter(Boolean)) && save("rem", d.rem.filter(Boolean));
+            pendingImport = null; if (ok) { closeSheet(); toast("Đã thay sổ bằng dữ liệu trong file"); } } }),
+          el("button", { class: "btn ghost", type: "button", text: "Bỏ qua", onclick: () => { pendingImport = null; openMenu(); } }))));
+    }
+    kids.push(el("h4", { text: "Thông báo trên điện thoại" }));
+    if (perm === "unsupported") kids.push(el("p", { text: "Trình duyệt này không hỗ trợ thông báo. Trên iPhone, cần cài app ra màn hình chính trước (iOS 16.4 trở lên). Nhắc lịch qua Google Calendar vẫn dùng được." }));
+    else if (perm === "denied") kids.push(el("p", { text: "Thông báo đang bị chặn. Mở cài đặt trình duyệt cho trang này để cho phép lại." }));
+    else kids.push(
+      el("p", { text: "Khi bật, mỗi lần mở app sẽ có thông báo nếu có khoản quá hạn hoặc đến hạn trong ngày. Muốn được nhắc cả khi không mở app thì dùng nút Google Calendar ở thẻ Nhắc lịch." }),
+      el("div", { class: "actions" }, el("button", { class: "btn", type: "button", text: perm === "granted" ? "Gửi thử thông báo" : "Bật thông báo", onclick: async () => {
+        let p = Notification.permission;
+        if (p !== "granted") p = await Notification.requestPermission();
+        if (p === "granted") { const ok = await showDueNotification(true); msg.textContent = ok ? "Đã gửi thông báo thử." : "Đã bật, nhưng máy chưa hiện được thông báo."; msg.hidden = false; }
+        else { msg.textContent = "Thông báo chưa được cho phép."; msg.hidden = false; }
+      } })), msg);
+    kids.push(el("p", { style: "margin-top:16px;font-size:12px", text: "Sổ Thu Chi · phiên bản " + APP_VERSION }));
+    kids.push(el("div", { class: "sheetbtns" }, el("button", { class: "btn ghost", type: "button", text: "Đóng", onclick: () => { pendingImport = null; closeSheet(); } })));
+    openSheet(el("div", { class: "sheet", onclick: (e) => e.stopPropagation() }, ...kids));
+  }
+
+  // ---------- Cài app (Android/desktop Chrome) ----------
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; $("installBtn").hidden = false; });
+  $("installBtn").addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch (e) {}
+    deferredPrompt = null; $("installBtn").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { $("installBtn").hidden = true; toast("Đã cài Sổ Thu Chi"); });
+
+  // ---------- Sự kiện ----------
+  $("prevM").addEventListener("click", () => { state.month = ymShift(state.month, -1); render(); });
+  $("nextM").addEventListener("click", () => { state.month = ymShift(state.month, 1); render(); });
+  for (const t of ["tx", "rem", "stat"]) $("tab-" + t).addEventListener("click", () => { state.tab = t; state.armed = null; Store.set("tab", t); render(); });
+  $("fab").addEventListener("click", openTxSheet);
+  $("menuBtn").addEventListener("click", () => { pendingImport = null; openMenu(); });
+  $("scrim").addEventListener("click", () => { pendingImport = null; closeSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("scrim").hidden) { pendingImport = null; closeSheet(); } });
+  // Đồng bộ khi mở app ở tab khác
+  window.addEventListener("storage", (e) => { if (e.key === KEY.tx || e.key === KEY.rem) { state.tx = Store.read("tx"); state.rem = Store.read("rem"); render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { render(); showDueNotification(false); } });
+
+  render();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(() => showDueNotification(false)).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
